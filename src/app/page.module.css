@@ -1,142 +1,395 @@
 .page {
-  --background: #fafafa;
-  --foreground: #fff;
-
-  --text-primary: #000;
-  --text-secondary: #666;
-
-  --button-primary-hover: #383838;
-  --button-secondary-hover: #f2f2f2;
-  --button-secondary-border: #ebebeb;
-
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
   display: flex;
-  flex: 1;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--font-geist-sans);
-  background-color: var(--background);
+  gap: 18px;
 }
 
-.main {
+@media (min-width: 640px) {
+  .page {
+    max-width: 720px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    max-width: 960px;
+  }
+}
+
+.header {
   display: flex;
-  flex: 1;
-  width: 100%;
-  max-width: 800px;
   flex-direction: column;
-  align-items: flex-start;
+  gap: 12px;
+}
+
+.headerTop {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  background-color: var(--foreground);
-  padding: 120px 60px;
 }
 
-.intro {
+.headerTop h1 {
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.adminButton {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #d8d8d8;
+  background: #fff;
+  color: #666;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adminButtonActive {
+  border-color: #171717;
+  background: #171717;
+  color: #fff;
+}
+
+.summaryCard {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #1c2b22, #16351f);
+  color: #fff;
+}
+
+.summaryDate {
+  font-size: 0.85rem;
+  color: #cfe9d8;
+  font-weight: 500;
+}
+
+.summaryStat {
+  font-size: 0.95rem;
+  color: #eafbf0;
+}
+
+.summaryStat strong {
+  font-size: 1.15rem;
+  margin: 0 2px;
+}
+
+.error {
+  background: #ffecec;
+  color: #c00;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}
+
+.list {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+@media (min-width: 480px) {
+  .list {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (min-width: 640px) {
+  .list {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.empty {
+  grid-column: 1 / -1;
+  color: #888;
+  text-align: center;
+  padding: 32px 0;
+  font-size: 0.9rem;
+}
+
+.card {
+  position: relative;
+}
+
+.row {
+  width: 100%;
+  height: 100%;
+  min-height: 72px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  gap: 24px;
-}
-
-.intro h1 {
-  max-width: 320px;
-  font-size: 40px;
-  font-weight: 600;
-  line-height: 48px;
-  letter-spacing: -2.4px;
-  text-wrap: balance;
-  color: var(--text-primary);
-}
-
-.intro p {
-  max-width: 440px;
-  font-size: 18px;
-  line-height: 32px;
-  text-wrap: balance;
-  color: var(--text-secondary);
-}
-
-.intro a {
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.ctas {
-  display: flex;
-  flex-direction: row;
-  width: 100%;
-  max-width: 440px;
-  gap: 16px;
-  font-size: 14px;
-}
-
-.ctas a {
-  display: flex;
-  justify-content: center;
   align-items: center;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 128px;
-  border: 1px solid transparent;
-  transition: 0.2s;
+  justify-content: center;
+  gap: 6px;
+  padding: 40px 8px 10px;
+  border-radius: 14px;
+  border: 1px solid #e6e6e6;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   cursor: pointer;
-  width: fit-content;
-  font-weight: 500;
+  color: inherit;
+  text-align: center;
 }
 
-a.primary {
-  background: var(--text-primary);
-  color: var(--background);
+.row.unknown {
+  background: #ffffff;
+  border-color: #e6e6e6;
+}
+
+.row.unknown .badge {
+  background: #eef0f2;
+  color: #667;
+}
+
+.row.in {
+  background: #f0faf4;
+  border-color: #9bd9b6;
+}
+
+.row.in .badge {
+  background: #35a06a;
+  color: #fff;
+}
+
+.row.out {
+  background: #fdf4f3;
+  border-color: #eabdb9;
+}
+
+.row.out .badge {
+  background: #d97369;
+  color: #fff;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 0.85rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.tileActions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  z-index: 2;
+}
+
+.adminIconButton {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  border: 1px solid #e6e6e6;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.registerForm {
+  display: flex;
   gap: 8px;
+  margin-top: 4px;
 }
 
-a.secondary {
-  border-color: var(--button-secondary-border);
+.registerForm input {
+  flex: 1;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  font-size: 1rem;
 }
 
-/* Enable hover only on non-touch devices */
-@media (hover: hover) and (pointer: fine) {
-  a.primary:hover {
-    background: var(--button-primary-hover);
-    border-color: transparent;
-  }
-
-  a.secondary:hover {
-    background: var(--button-secondary-hover);
-    border-color: transparent;
-  }
+.registerForm button {
+  padding: 13px 18px;
+  border-radius: 10px;
+  border: none;
+  background: #171717;
+  color: white;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-@media (max-width: 600px) {
-  .main {
-    padding: 48px 24px;
-  }
+.registerForm button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 
-  .intro {
-    gap: 16px;
-  }
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
 
-  .intro h1 {
-    font-size: 32px;
-    line-height: 40px;
-    letter-spacing: -1.92px;
-  }
+.modalCard {
+  width: 100%;
+  max-width: 340px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+
+.modalTitle {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.modalMessage {
+  font-size: 0.95rem;
+  color: #444;
+}
+
+.modalInput {
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid #ccc;
+  font-size: 1rem;
+  width: 100%;
+}
+
+.modalActions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.modalCancelButton {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid #d8d8d8;
+  background: #fff;
+  color: #666;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modalConfirmButton {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: none;
+  background: #171717;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.modalDeleteButton {
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: none;
+  background: #d97369;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 @media (prefers-color-scheme: dark) {
-  .logo {
-    filter: invert();
+  .adminButton {
+    background: #1e1e1e;
+    border-color: #3a3a3a;
+    color: #ccc;
   }
 
-  .page {
-    --background: #000;
-    --foreground: #000;
+  .adminButtonActive {
+    background: #ededed;
+    border-color: #ededed;
+    color: #111;
+  }
 
-    --text-primary: #ededed;
-    --text-secondary: #999;
+  .row {
+    background: #1e1e1e;
+    border-color: #333;
+    color: #ededed;
+    box-shadow: none;
+  }
 
-    --button-primary-hover: #ccc;
-    --button-secondary-hover: #1a1a1a;
-    --button-secondary-border: #1a1a1a;
+  .row.unknown .badge {
+    background: #2a2a2a;
+    color: #ccc;
+  }
+
+  .row.in {
+    background: #123822;
+    border-color: #2f9e63;
+  }
+
+  .row.out {
+    background: #3a1f1c;
+    border-color: #8a4a42;
+  }
+
+  .adminIconButton {
+    background: #1e1e1e;
+    border-color: #3a3a3a;
+  }
+
+  .registerForm input {
+    background: #1e1e1e;
+    border-color: #444;
+    color: #ededed;
+  }
+
+  .modalCard {
+    background: #1e1e1e;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+
+  .modalTitle {
+    color: #ededed;
+  }
+
+  .modalMessage {
+    color: #ccc;
+  }
+
+  .modalInput {
+    background: #171717;
+    border-color: #444;
+    color: #ededed;
+  }
+
+  .modalCancelButton {
+    background: #1e1e1e;
+    border-color: #3a3a3a;
+    color: #ccc;
   }
 }
