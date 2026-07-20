@@ -46,3 +46,5 @@ next-env.d.ts
 
 # oh-my-claudecode local session state
 /.omc/
+
+.vercel

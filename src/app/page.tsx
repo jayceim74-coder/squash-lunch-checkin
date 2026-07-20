@@ -8,6 +8,17 @@ const POLL_INTERVAL_MS = 5000;
 const ADMIN_PASSCODE_STORAGE_KEY = "squash-admin-passcode";
 const OWNED_NAMES_STORAGE_KEY = "squash-owned-names";
 
+// 가제 문구 — 확정되면 이 두 값만 바꾸면 배너에 반영된다.
+const PROGRAM_TITLE = "점심 한게임?";
+const BRANCH_NAME = "여의도점";
+
+const NOTICE_ITEMS = [
+  "개인정보 저장 No, 출석체크 용도",
+  "이름은 최초 1회 본인이 등록 필요",
+  "본인 이름 누르는 횟수에 따라 출석/미출석 변경 (1회 = 출석, 2회 = 미출석)",
+  "이름 수정 필요 시 점장님께 삭제 요청 후 재등록 필요",
+];
+
 function formatDate(dateKey: string): string {
   const [year, month, day] = dateKey.split("-");
   return `${year}.${month}.${day}`;
@@ -277,8 +288,7 @@ export default function Home() {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <div className={styles.headerTop}>
-          <h1>점심 운동 하셔야죠?</h1>
+        <div className={styles.banner}>
           <button
             type="button"
             className={`${styles.adminButton} ${isAdmin ? styles.adminButtonActive : ""}`}
@@ -286,7 +296,45 @@ export default function Home() {
           >
             {isAdmin ? "관리자 모드" : "관리자"}
           </button>
+
+          <div className={styles.bannerBrand} aria-hidden="true">
+            <div className={styles.logoBadge}>
+              <svg
+                viewBox="0 0 100 100"
+                className={styles.badgeSvg}
+                role="img"
+                aria-label="Squash logo"
+              >
+                <path
+                  className={styles.badgeTriangle}
+                  d="M55.5,16.7 L84.5,73.3 Q90,84 78,84 L22,84 Q10,84 15.5,73.3 L44.5,16.7 Q50,6 55.5,16.7 Z"
+                />
+                <circle className={styles.badgeBall} cx="50" cy="59" r="15.5" />
+                <circle className={styles.badgeDot} cx="45" cy="53" r="2.6" />
+                <circle className={styles.badgeDot} cx="53.5" cy="51.5" r="1.9" />
+              </svg>
+              <span className={styles.badgeRibbon}>SEOUL SQUASH</span>
+            </div>
+            <div className={styles.wordmark}>
+              <span>SEOUL</span>
+              <span>SQUASH</span>
+            </div>
+          </div>
+
+          <div className={styles.bannerBottom}>
+            <h1 className={styles.bannerTitle}>{PROGRAM_TITLE}</h1>
+            <span className={styles.bannerBranch}>{BRANCH_NAME}</span>
+          </div>
         </div>
+
+        <ol className={styles.notice}>
+          {NOTICE_ITEMS.map((item, i) => (
+            <li key={i} className={styles.noticeItem}>
+              {item}
+            </li>
+          ))}
+        </ol>
+
         {state && (
           <div className={styles.summaryCard}>
             <span className={styles.summaryDate}>{formatDate(state.date)}</span>
