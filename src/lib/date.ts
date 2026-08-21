@@ -16,3 +16,10 @@ export function getTodayDateKey(): string {
 
   return `${map.year}-${map.month}-${map.day}`;
 }
+
+// "YYYY-MM-DD" 날짜 키가 토요일/일요일인지 판별한다.
+export function isWeekend(dateKey: string): boolean {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const dayOfWeek = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  return dayOfWeek === 0 || dayOfWeek === 6;
+}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { store } from "@/lib/store";
-import { getTodayDateKey } from "@/lib/date";
+import { getTodayDateKey, isWeekend } from "@/lib/date";
 
 // 매 요청마다 최신 상태를 읽어야 하므로 캐싱하지 않는다.
 export const dynamic = "force-dynamic";
@@ -18,6 +18,8 @@ function isAdminAction(action?: string): boolean {
     action === "adminRename"
   );
 }
+
+const MEMBER_ACTIONS = new Set(["register", "toggle", "selfDelete"]);
 
 function checkPasscode(passcode: unknown): boolean {
   const expected = process.env.ADMIN_PASSCODE;
@@ -42,6 +44,13 @@ export async function POST(request: NextRequest) {
   }
 
   const { action, name, newName, passcode } = body;
+
+  if (action && MEMBER_ACTIONS.has(action) && isWeekend(date)) {
+    return NextResponse.json(
+      { error: "주말에는 운영하지 않습니다." },
+      { status: 403 }
+    );
+  }
 
   if (isAdminAction(action) && !checkPasscode(passcode)) {
     return NextResponse.json(

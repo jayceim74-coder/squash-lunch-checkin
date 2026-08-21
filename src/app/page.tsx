@@ -284,6 +284,7 @@ export default function Home() {
     (name) => state?.statuses[name] === "in"
   ).length;
   const isAdmin = Boolean(adminPasscode);
+  const isWeekend = Boolean(state?.isWeekend);
 
   return (
     <div className={styles.page}>
@@ -327,15 +328,24 @@ export default function Home() {
           </div>
         </div>
 
-        <ol className={styles.notice}>
-          {NOTICE_ITEMS.map((item, i) => (
-            <li key={i} className={styles.noticeItem}>
-              {item}
-            </li>
-          ))}
-        </ol>
+        {!isWeekend && (
+          <ol className={styles.notice}>
+            {NOTICE_ITEMS.map((item, i) => (
+              <li key={i} className={styles.noticeItem}>
+                {item}
+              </li>
+            ))}
+          </ol>
+        )}
 
-        {state && (
+        {state && isWeekend && (
+          <div className={styles.weekendNotice}>
+            <span className={styles.weekendDate}>{formatDate(state.date)}</span>
+            <p>주말에는 운영하지 않습니다. 평일에 다시 확인해주세요 🙂</p>
+          </div>
+        )}
+
+        {state && !isWeekend && (
           <div className={styles.summaryCard}>
             <span className={styles.summaryDate}>{formatDate(state.date)}</span>
             <span className={styles.summaryStat}>
@@ -348,6 +358,8 @@ export default function Home() {
 
       {error && <p className={styles.error}>{error}</p>}
 
+      {!isWeekend && (
+      <>
       <ul className={styles.list}>
         {members.map((name) => {
           const status = state?.statuses[name] ?? "unknown";
@@ -413,6 +425,8 @@ export default function Home() {
           등록
         </button>
       </form>
+      </>
+      )}
 
       {modal && (
         <div className={styles.modalOverlay} onClick={closeModal}>
