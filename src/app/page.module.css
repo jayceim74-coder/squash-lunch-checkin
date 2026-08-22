@@ -186,6 +186,28 @@
   justify-content: center;
 }
 
+.weekendNotice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 18px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #2a2a2e, #1c1c1f);
+  color: #fff;
+  text-align: center;
+}
+
+.weekendDate {
+  font-size: 0.85rem;
+  color: #c8c8ce;
+  font-weight: 500;
+}
+
+.weekendNotice p {
+  font-size: 0.95rem;
+  color: #f0f0f2;
+}
+
 .summaryCard {
   display: flex;
   align-items: baseline;

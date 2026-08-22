@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { Redis } from "@upstash/redis";
+import { isWeekend } from "@/lib/date";
 
 // 나감(in) / 안나감(out). 미응답(unknown)은 저장하지 않고 조회 시점에 계산한다.
 export type CheckinStatus = "in" | "out";
@@ -10,6 +11,7 @@ export interface CheckinState {
   date: string;
   members: string[];
   statuses: Record<string, DisplayStatus>;
+  isWeekend: boolean;
 }
 
 // 데이터 저장 방식을 로컬 파일 <-> 운영 환경(Vercel KV 등)으로 교체할 수 있도록
@@ -64,7 +66,7 @@ function buildState(date: string, data: StoreData): CheckinState {
   for (const name of data.members) {
     statuses[name] = data.checkins[`${date}:${name}`] ?? "unknown";
   }
-  return { date, members: data.members, statuses };
+  return { date, members: data.members, statuses, isWeekend: isWeekend(date) };
 }
 
 class FileCheckinStore implements CheckinStore {
