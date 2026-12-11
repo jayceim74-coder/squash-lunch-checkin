@@ -5,8 +5,14 @@ import styles from "./page.module.css";
 import type { CheckinState } from "@/lib/store";
 
 const POLL_INTERVAL_MS = 5000;
-const ADMIN_PASSCODE_STORAGE_KEY = "squash-admin-passcode";
+// 예전 버전은 관리자 암호를 브라우저에 평문 저장했다. 이제는 httpOnly 쿠키를
+// 쓰므로, 남아 있는 예전 값은 지운다.
+const LEGACY_ADMIN_PASSCODE_STORAGE_KEY = "squash-admin-passcode";
+// 예전 버전에서 "이 브라우저가 등록한 이름" 목록. 토큰이 없는 이름을 처음
+// 체크할 때 서버가 토큰을 발급해 주므로, 그 전까지 화면 표시용으로만 쓴다.
 const OWNED_NAMES_STORAGE_KEY = "squash-owned-names";
+// 이름 -> 본인 확인 토큰. 서버는 토큰의 해시만 갖고 있다.
+const OWNER_TOKENS_STORAGE_KEY = "squash-owner-tokens";
 
 // 가제 문구 — 확정되면 이 두 값만 바꾸면 배너에 반영된다.
 const PROGRAM_TITLE = "점심 한게임?";
@@ -19,14 +25,15 @@ const NOTICE_ITEMS = [
   "이름 수정 필요 시 점장님께 삭제 요청 후 재등록 필요",
 ];
 
+type ApiState = CheckinState & { isAdmin?: boolean; token?: string };
+type TokenMap = Record<string, string>;
+
 function formatDate(dateKey: string): string {
   const [year, month, day] = dateKey.split("-");
   return `${year}.${month}.${day}`;
 }
 
-// 로그인 없이 "이 브라우저가 등록한 이름"을 흉내내기 위한 로컬 저장 헬퍼.
-// 실제 보안 수단이 아니라 실수 방지용 UX 장치임에 유의.
-function loadOwnedNames(): string[] {
+function loadLegacyOwnedNames(): string[] {
   try {
     const raw = localStorage.getItem(OWNED_NAMES_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
@@ -38,8 +45,47 @@ function loadOwnedNames(): string[] {
   }
 }
 
-function persistOwnedNames(names: string[]): void {
+function persistLegacyOwnedNames(names: string[]): void {
   localStorage.setItem(OWNED_NAMES_STORAGE_KEY, JSON.stringify(names));
+}
+
+function loadTokens(): TokenMap {
+  try {
+    const raw = localStorage.getItem(OWNER_TOKENS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const result: TokenMap = {};
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      for (const [k, v] of Object.entries(parsed)) {
+        if (typeof v === "string") result[k] = v;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function persistTokens(tokens: TokenMap): void {
+  localStorage.setItem(OWNER_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
+}
+
+async function postAction(payload: Record<string, unknown>): Promise<ApiState> {
+  const res = await fetch("/api/state", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data.error ?? "처리에 실패했습니다.");
+    (err as Error & { status?: number }).status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+function errorStatus(err: unknown): number | undefined {
+  return (err as { status?: number } | null)?.status;
 }
 
 export default function Home() {
@@ -47,21 +93,73 @@ export default function Home() {
   const [error, setError] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [adminPasscode, setAdminPasscode] = useState<string | null>(null);
-  const [ownedNames, setOwnedNames] = useState<string[]>([]);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [legacyOwned, setLegacyOwned] = useState<string[]>([]);
+  const [tokens, setTokens] = useState<TokenMap>({});
   const [modal, setModal] = useState<
     | { type: "passcode" }
     | { type: "rename"; name: string }
     | { type: "delete"; name: string; mode: "admin" | "self" }
+    | { type: "resetOwner"; name: string }
     | null
   >(null);
   const [modalInput, setModalInput] = useState("");
   const pendingRef = useRef<string | null>(null);
 
+  const ownedNames = [
+    ...Object.keys(tokens),
+    ...legacyOwned.filter((n) => !(n in tokens)),
+  ];
+
+  const updateTokens = useCallback((fn: (prev: TokenMap) => TokenMap) => {
+    setTokens((prev) => {
+      const next = fn(prev);
+      persistTokens(next);
+      return next;
+    });
+  }, []);
+
+  const updateLegacyOwned = useCallback(
+    (fn: (prev: string[]) => string[]) => {
+      setLegacyOwned((prev) => {
+        const next = fn(prev);
+        persistLegacyOwnedNames(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const applyState = useCallback((data: ApiState) => {
+    const { isAdmin: admin, token: _token, ...rest } = data;
+    void _token;
+    setState(rest);
+    if (typeof admin === "boolean") setIsAdmin(admin);
+  }, []);
+
   useEffect(() => {
+    localStorage.removeItem(LEGACY_ADMIN_PASSCODE_STORAGE_KEY);
+    const storedTokens = loadTokens();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAdminPasscode(localStorage.getItem(ADMIN_PASSCODE_STORAGE_KEY));
-    setOwnedNames(loadOwnedNames());
+    setLegacyOwned(loadLegacyOwnedNames());
+    setTokens(storedTokens);
+
+    // 관리자가 이름을 바꾸거나 삭제했을 수 있으므로 서버 기준으로 맞춘다.
+    const list = Object.values(storedTokens);
+    if (list.length === 0) return;
+    fetch("/api/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "whoami", tokens: list }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { owned?: TokenMap } | null) => {
+        if (!data?.owned) return;
+        const owned = data.owned;
+        persistTokens(owned);
+        setTokens(owned);
+      })
+      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -79,13 +177,12 @@ export default function Home() {
     try {
       const res = await fetch("/api/state", { cache: "no-store" });
       if (!res.ok) throw new Error("상태를 불러오지 못했습니다.");
-      const data: CheckinState = await res.json();
-      setState(data);
+      applyState(await res.json());
       setError(null);
     } catch {
       setError("서버와 통신할 수 없습니다.");
     }
-  }, []);
+  }, [applyState]);
 
   useEffect(() => {
     // 외부 API(체크인 상태)를 폴링으로 구독하는 의도된 패턴이라 규칙을 비활성화한다.
@@ -95,6 +192,10 @@ export default function Home() {
     return () => clearInterval(id);
   }, [fetchState]);
 
+  function handleAuthError(err: unknown) {
+    if (errorStatus(err) === 401) setIsAdmin(false);
+  }
+
   async function handleToggle(name: string) {
     if (pendingRef.current) return;
     if (!isAdmin && !ownedNames.includes(name)) {
@@ -103,14 +204,16 @@ export default function Home() {
     }
     pendingRef.current = name;
     try {
-      const res = await fetch("/api/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "toggle", name }),
+      const data = await postAction({
+        action: "toggle",
+        name,
+        token: tokens[name],
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "처리에 실패했습니다.");
-      setState(data);
+      applyState(data);
+      if (data.token) {
+        const issued = data.token;
+        updateTokens((prev) => ({ ...prev, [name]: issued }));
+      }
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "처리에 실패했습니다.");
@@ -126,22 +229,18 @@ export default function Home() {
 
     setBusy(true);
     try {
-      const res = await fetch("/api/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "register", name: trimmed }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "등록에 실패했습니다.");
-      setState(data);
+      const data = await postAction({ action: "register", name: trimmed });
+      applyState(data);
+      // 서버가 이름을 정규화(공백 정리 등)했을 수 있으므로 서버 명단 기준으로 찾는다.
+      const registered =
+        data.members.find((m) => m.toLowerCase() === trimmed.toLowerCase()) ??
+        trimmed;
+      if (data.token) {
+        const issued = data.token;
+        updateTokens((prev) => ({ ...prev, [registered]: issued }));
+      }
       setNewName("");
       setError(null);
-      setOwnedNames((prev) => {
-        if (prev.includes(trimmed)) return prev;
-        const updated = [...prev, trimmed];
-        persistOwnedNames(updated);
-        return updated;
-      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "등록에 실패했습니다.");
     } finally {
@@ -154,10 +253,14 @@ export default function Home() {
     setModalInput("");
   }
 
-  function handleAdminToggle() {
-    if (adminPasscode) {
-      localStorage.removeItem(ADMIN_PASSCODE_STORAGE_KEY);
-      setAdminPasscode(null);
+  async function handleAdminToggle() {
+    if (isAdmin) {
+      try {
+        await postAction({ action: "adminLogout" });
+      } catch {
+        // 로그아웃 실패해도 화면은 일반 모드로 돌린다.
+      }
+      setIsAdmin(false);
       return;
     }
     setModalInput("");
@@ -165,13 +268,18 @@ export default function Home() {
   }
 
   function handleAdminRename(name: string) {
-    if (!adminPasscode) return;
+    if (!isAdmin) return;
     setModalInput(name);
     setModal({ type: "rename", name });
   }
 
+  function handleResetOwnerClick(name: string) {
+    if (!isAdmin) return;
+    setModal({ type: "resetOwner", name });
+  }
+
   function handleDeleteClick(name: string) {
-    if (adminPasscode) {
+    if (isAdmin) {
       setModal({ type: "delete", name, mode: "admin" });
       return;
     }
@@ -187,15 +295,8 @@ export default function Home() {
     }
 
     try {
-      const res = await fetch("/api/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "adminVerify", passcode }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "암호가 올바르지 않습니다.");
-      localStorage.setItem(ADMIN_PASSCODE_STORAGE_KEY, passcode);
-      setAdminPasscode(passcode);
+      await postAction({ action: "adminLogin", passcode });
+      setIsAdmin(true);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "암호가 올바르지 않습니다.");
@@ -206,73 +307,61 @@ export default function Home() {
 
   async function submitAdminRename(name: string, newNameInput: string) {
     const trimmed = newNameInput.trim();
-    if (!trimmed || trimmed === name || !adminPasscode) {
+    if (!trimmed || trimmed === name || !isAdmin) {
       closeModal();
       return;
     }
 
     try {
-      const res = await fetch("/api/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "adminRename",
-          name,
-          newName: trimmed,
-          passcode: adminPasscode,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "이름 수정에 실패했습니다.");
-      setState(data);
+      applyState(
+        await postAction({ action: "adminRename", name, newName: trimmed })
+      );
       setError(null);
     } catch (err) {
-      if (err instanceof Error && err.message.includes("암호")) {
-        localStorage.removeItem(ADMIN_PASSCODE_STORAGE_KEY);
-        setAdminPasscode(null);
-      }
+      handleAuthError(err);
       setError(err instanceof Error ? err.message : "이름 수정에 실패했습니다.");
     } finally {
       closeModal();
     }
   }
 
+  async function submitResetOwner(name: string) {
+    try {
+      applyState(await postAction({ action: "adminResetOwner", name }));
+      setError(null);
+    } catch (err) {
+      handleAuthError(err);
+      setError(err instanceof Error ? err.message : "초기화에 실패했습니다.");
+    } finally {
+      closeModal();
+    }
+  }
+
   async function submitDelete(name: string, mode: "admin" | "self") {
-    if (mode === "admin" && !adminPasscode) {
+    if (mode === "admin" && !isAdmin) {
       closeModal();
       return;
     }
 
     try {
-      const res = await fetch("/api/state", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
+      applyState(
+        await postAction(
           mode === "admin"
-            ? { action: "adminDelete", name, passcode: adminPasscode }
-            : { action: "selfDelete", name }
-        ),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "삭제에 실패했습니다.");
-      setState(data);
+            ? { action: "adminDelete", name }
+            : { action: "selfDelete", name, token: tokens[name] }
+        )
+      );
       if (mode === "self") {
-        setOwnedNames((prev) => {
-          const updated = prev.filter((n) => n !== name);
-          persistOwnedNames(updated);
-          return updated;
+        updateTokens((prev) => {
+          const next = { ...prev };
+          delete next[name];
+          return next;
         });
+        updateLegacyOwned((prev) => prev.filter((n) => n !== name));
       }
       setError(null);
     } catch (err) {
-      if (
-        mode === "admin" &&
-        err instanceof Error &&
-        err.message.includes("암호")
-      ) {
-        localStorage.removeItem(ADMIN_PASSCODE_STORAGE_KEY);
-        setAdminPasscode(null);
-      }
+      if (mode === "admin") handleAuthError(err);
       setError(err instanceof Error ? err.message : "삭제에 실패했습니다.");
     } finally {
       closeModal();
@@ -283,7 +372,6 @@ export default function Home() {
   const goingCount = members.filter(
     (name) => state?.statuses[name] === "in"
   ).length;
-  const isAdmin = Boolean(adminPasscode);
   const isWeekend = Boolean(state?.isWeekend);
 
   return (
@@ -391,6 +479,17 @@ export default function Home() {
                       onClick={() => handleAdminRename(name)}
                     >
                       ✏️
+                    </button>
+                  )}
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      aria-label="본인확인 초기화"
+                      title="본인확인 초기화 (폰 교체 등)"
+                      className={styles.adminIconButton}
+                      onClick={() => handleResetOwnerClick(name)}
+                    >
+                      🔑
                     </button>
                   )}
                   {canDelete && (
@@ -521,6 +620,33 @@ export default function Home() {
                     onClick={() => submitDelete(modal.name, modal.mode)}
                   >
                     삭제
+                  </button>
+                </div>
+              </>
+            )}
+
+            {modal.type === "resetOwner" && (
+              <>
+                <h2 className={styles.modalTitle}>본인확인 초기화</h2>
+                <p className={styles.modalMessage}>
+                  &quot;{modal.name}&quot;님의 본인확인 정보를 초기화할까요?
+                  초기화 후 이 이름을 처음 누르는 기기가 새 주인이 됩니다.
+                  출석 기록은 그대로 유지돼요.
+                </p>
+                <div className={styles.modalActions}>
+                  <button
+                    type="button"
+                    className={styles.modalCancelButton}
+                    onClick={closeModal}
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.modalConfirmButton}
+                    onClick={() => submitResetOwner(modal.name)}
+                  >
+                    초기화
                   </button>
                 </div>
               </>

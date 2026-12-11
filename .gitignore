@@ -43,6 +43,7 @@ next-env.d.ts
 
 # local dev data store (runtime state, not seed)
 /data/store.json
+/data/owners.json
 
 # oh-my-claudecode local session state
 /.omc/
